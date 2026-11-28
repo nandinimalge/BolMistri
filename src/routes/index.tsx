@@ -24,6 +24,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { GarageHeader } from "@/components/garage-header";
+import { useBusiness } from "@/components/business-provider";
+import { createBill, newId } from "@/lib/business";
 import {
   Dialog,
   DialogContent,
@@ -110,19 +113,19 @@ function Waveform() {
 
 function Index() {
   const [english, setEnglish] = useState(false);
-  const [rates, setRates] = useState(defaultRates);
-  const [items, setItems] = useState<JobItem[]>([]);
-  const [vehicle, setVehicle] = useState("Honda Activa 6G");
-  const [customer, setCustomer] = useState("Rahul Sharma");
-  const [phone, setPhone] = useState("9876543210");
+  const { rates, setRates, items, setItems, vehicle, setVehicle, customer, setCustomer, phone, setPhone, saveBill, setShareStatus, ready, storageError } = useBusiness();
   const [transcript, setTranscript] = useState("");
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [rateOpen, setRateOpen] = useState(false);
   const [estimateOpen, setEstimateOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const sending = useRef(false);
+  const draft = useRef<{ signature: string; id: string } | null>(null);
   const recognition = useRef<Recognition | null>(null);
-  const nextLine = useRef(0);
+  const nextLine = useRef(Math.max(0, ...items.map((item) => item.lineId)));
   const total = totalPrice(items);
   const t = (hinglish: string, en: string) => (english ? en : hinglish);
   useEffect(
@@ -136,9 +139,7 @@ function Index() {
     setTranscript(text);
     const result = parseRepair(text, rates);
     if (result.command === "clear") {
-      setItems([]);
-      setNotice(t("Job card clear ho gaya", "Job card cleared"));
-      setError("");
+      setClearOpen(true);
       return;
     }
     if (result.command === "remove") {
@@ -161,6 +162,49 @@ function Index() {
     if (/activa|एक्टिवा/i.test(text)) setVehicle("Honda Activa 6G");
     else if (/splendor|स्प्लेंडर/i.test(text)) setVehicle("Hero Splendor");
     else if (/swift|स्विफ्ट/i.test(text)) setVehicle("Maruti Suzuki Swift");
+  }
+
+  function clearCard() {
+    if (recognition.current) {
+      recognition.current.onend = null;
+      recognition.current.onresult = null;
+      recognition.current.abort();
+      recognition.current = null;
+    }
+    setListening(false);
+    setItems([]); setTranscript(""); setError("");
+    setNotice("Job card cleared"); setClearOpen(false); draft.current = null;
+  }
+
+  function sendEstimate() {
+    if (sending.current || !items.length || !ready || !/^\d{10,15}$/.test(phone.replace(/\D/g, ""))) return;
+    sending.current = true;
+    setSendError("");
+    try {
+      const signature = JSON.stringify({ customer, phone, vehicle, items });
+      if (draft.current?.signature !== signature) draft.current = { signature, id: newId("BM") };
+      const currentDraft = draft.current;
+      if (!currentDraft) return;
+      const saved = saveBill(createBill(currentDraft.id, customer, phone, vehicle, items));
+      let opened = false;
+      try {
+        const popup = window.open("about:blank", "_blank");
+        if (popup) {
+          popup.opener = null;
+          popup.location.href = estimateLink(saved.vehicle, saved.customer, saved.phone, saved.items.map((item) => ({ ...item, keywords: [] })));
+          opened = true;
+        }
+      } catch { opened = false; }
+      setShareStatus(saved.id, opened ? "WhatsApp Opened" : "WhatsApp Blocked");
+      if (!opened) {
+        setSendError("Bill saved as Pending. WhatsApp was blocked; allow pop-ups and retry. No delivery is confirmed.");
+        return;
+      }
+      clearCard(); setEstimateOpen(false);
+      setNotice("Estimate saved · WhatsApp opened · Payment pending");
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : "Unable to save the estimate. Your job card is unchanged.");
+    } finally { sending.current = false; }
   }
 
   function toggleMic() {
@@ -228,22 +272,7 @@ function Index() {
 
   return (
     <div className="app-shell">
-      <header className="app-header">
-        <div className="workspace flex min-h-20 items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="brand-mark">
-              <Wrench size={23} strokeWidth={2.5} />
-            </div>
-            <div>
-              <div className="font-display text-2xl font-bold">
-                BolMistri<span className="text-primary">.</span>
-                <span className="sr-only">🔧</span>
-              </div>
-              <div className="mt-0.5 hidden text-[10px] tracking-[1.5px] text-muted-foreground sm:block">
-                YOUR VOICE. YOUR GARAGE.
-              </div>
-            </div>
-          </div>
+      <GarageHeader>
           <div className="flex items-center gap-3 sm:gap-5">
             <div className="flex items-center gap-2">
               <Languages size={15} className="hidden text-muted-foreground sm:block" />
@@ -282,10 +311,10 @@ function Index() {
               <span className="hidden sm:inline">Garage Rate Card</span>
             </Button>
           </div>
-        </div>
-      </header>
+      </GarageHeader>
 
       <main className="workspace main-workspace pt-8 sm:pt-10">
+        {storageError && <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-card p-3 text-sm text-destructive">{storageError}</p>}
         <div className="mb-7 flex items-start justify-between gap-3">
           <div>
             <div className="mb-2 flex items-center gap-2 text-[10px] tracking-[1.6px] text-muted-foreground">
@@ -321,14 +350,11 @@ function Index() {
               variant="ghost"
               size="sm"
               disabled={!items.length}
-              onClick={() => {
-                setItems([]);
-                setNotice(t("Job card clear ho gaya", "Job card cleared"));
-              }}
+              onClick={() => setClearOpen(true)}
               className="gap-1.5 text-xs text-muted-foreground"
             >
               <Trash2 size={13} />
-              {t("Clear card", "Clear card")}
+              Clear Cart
             </Button>
           </div>
           <div className="grid gap-5 border-b border-border p-5 sm:grid-cols-3 sm:p-6">
@@ -420,10 +446,10 @@ function Index() {
                 <Wrench className="small-wrench" size={28} />
               </div>
               <div className="mt-1 text-sm font-medium">
-                {t("Agla repair, taiyaar hai.", "Ready for the next repair.")}
+                No items added yet.
               </div>
               <div className="text-xs text-muted-foreground">
-                {t("Abhi koi parts ya service nahi.", "No parts or services added yet.")}
+                Start speaking to add repair items.
               </div>
             </div>
           )}
@@ -462,7 +488,7 @@ function Index() {
             variant="whatsapp"
             className="h-12 w-full gap-2 px-6 font-semibold sm:w-auto"
             disabled={!items.length}
-            onClick={() => setEstimateOpen(true)}
+            onClick={() => { setSendError(""); setEstimateOpen(true); }}
           >
             <MessageCircle size={19} />
             Send Estimate on WhatsApp
@@ -576,6 +602,19 @@ function Index() {
       </section>
       <div className="mic-mobile-sticky sm:hidden">{mic}</div>
 
+      <Dialog open={clearOpen} onOpenChange={setClearOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Clear job card?</DialogTitle>
+            <DialogDescription>Are you sure you want to clear this job card?</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setClearOpen(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={clearCard}><Trash2 />Clear Cart</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={rateOpen} onOpenChange={setRateOpen}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
@@ -673,26 +712,10 @@ function Index() {
           {!/^\d{10,15}$/.test(phone.replace(/\D/g, "")) && (
             <p className="text-xs text-destructive">Please enter a valid customer phone number.</p>
           )}
-          <Button
-            variant="whatsapp"
-            asChild
-            disabled={!/^\d{10,15}$/.test(phone.replace(/\D/g, ""))}
-          >
-            <a
-              href={
-                /^\d{10,15}$/.test(phone.replace(/\D/g, ""))
-                  ? estimateLink(vehicle, customer, phone, items)
-                  : undefined
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-disabled={!/^\d{10,15}$/.test(phone.replace(/\D/g, ""))}
-              className="h-12"
-            >
-              <MessageCircle />
-              Open WhatsApp
-              <ArrowUpRight />
-            </a>
+          <p className="text-xs text-muted-foreground">Payment pending · WhatsApp delivery is not confirmed.</p>
+          {sendError && <p role="alert" className="text-sm text-destructive">{sendError}</p>}
+          <Button variant="whatsapp" className="h-12" onClick={sendEstimate} disabled={!ready || !items.length || !/^\d{10,15}$/.test(phone.replace(/\D/g, ""))}>
+            <MessageCircle />Send on WhatsApp<ArrowUpRight />
           </Button>
         </DialogContent>
       </Dialog>

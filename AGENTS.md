@@ -34,4 +34,6 @@ use the editor.
 ## Application rules
 
 - Keep repair matching and estimate formatting in a browser-safe pure module with tests, so speech and preset inputs use identical logic.
-- Keep all application data in React session state and use browser speech and WhatsApp links only; the requested app is entirely client-side with no external API keys.
+- Keep active garage drafts and rates in shared React session state; persist bill snapshots and payment ledgers in versioned browser localStorage, with no external API keys.
+- Keep financial validation, INR arithmetic, migration and Asia/Kolkata period calculations in a pure tested business module so dashboard and payment flows agree.
+- Mount the garage/business provider around the root Outlet so navigation preserves the active draft; write storage successfully before updating financial UI state.

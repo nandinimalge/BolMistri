@@ -28,6 +28,8 @@
   --success: oklch(0.76 0.164 158);
   --success-foreground: oklch(0.18 0.045 158);
   --success-muted: oklch(0.26 0.04 158);
+  --warning: oklch(0.85 0.16 90);
+  --warning-muted: oklch(0.29 0.05 90);
   --primary-muted: oklch(0.28 0.04 52);
   --overlay: oklch(0.08 0.01 255 / 0.82);
   --shadow-dock: 0 -12px 50px oklch(0.08 0.01 255 / 0.25);
@@ -58,6 +60,8 @@
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
   --color-primary-muted: var(--primary-muted);
   --color-overlay: var(--overlay);
   --radius-sm: 0.25rem;
@@ -243,6 +247,14 @@
 .rate-list {
   max-height: 55vh;
   overflow-y: auto;
+}
+.timeline-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  left: -25px;
+  top: 5px;
 }
 .rate-row {
   display: grid;
