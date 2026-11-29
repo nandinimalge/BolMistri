@@ -37,3 +37,4 @@ use the editor.
 - Keep active garage drafts and rates in shared React session state; persist bill snapshots and payment ledgers in versioned browser localStorage, with no external API keys.
 - Keep financial validation, INR arithmetic, migration and Asia/Kolkata period calculations in a pure tested business module so dashboard and payment flows agree.
 - Mount the garage/business provider around the root Outlet so navigation preserves the active draft; write storage successfully before updating financial UI state.
+- Keep the editor's Vite configuration intact; use a separate standard TanStack SPA configuration for the static Nginx distribution of the same routes.

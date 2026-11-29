@@ -5,8 +5,9 @@
 - [x] Test matching and pricing; verify desktop and mobile workflows.
 
 ## Hackathon upgrade
-- [ ] Confirmed Clear Cart for all input paths without affecting rates or history.
-- [ ] Persistent bill snapshots, safe migration, duplicate-safe WhatsApp action.
-- [ ] My Business analytics, searchable history, payments and timelines.
-- [ ] Portable Docker/Nginx/Compose configuration and comprehensive README.
-- [ ] Financial tests and desktop/mobile end-to-end verification.
+- [x] Confirmed Clear Cart without affecting rates or history; preset and manual paths verified.
+- [x] Persistent bill snapshots, safe migration, duplicate-safe WhatsApp action.
+- [x] My Business analytics, searchable history, payments and timelines.
+- [x] Portable Docker/Nginx/Compose configuration and comprehensive README.
+- [x] Financial tests and desktop/mobile end-to-end verification.
+- [ ] Execute Docker image/Compose and verify port 3000 static deployment — Docker is unavailable in this environment.
